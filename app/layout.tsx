@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ClerkProvider } from '@clerk/nextjs'
 import Header from "@/components/Header";
+import { Toaster } from "sonner";
 
 const lora = Lora({
   subsets: ['latin'],
@@ -32,25 +33,25 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <>
+    <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
         <head />
         <body className={`${lora.variable} ${dmSans.variable} font-sans`}>
-          <ClerkProvider>
-            <ThemeProvider
-              attribute="class"
-              defaultTheme="dark"
-              enableSystem
-              disableTransitionOnChange
-            >
-              <Header />
-              <main>
-                {children}
-              </main>
-            </ThemeProvider>
-          </ClerkProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="dark"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <Header />
+            <main>
+              {children}
+            </main>
+
+            <Toaster richColors />
+          </ThemeProvider>
         </body>
       </html>
-    </>
+    </ClerkProvider>
   );
 }
