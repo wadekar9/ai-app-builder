@@ -19,6 +19,7 @@ import { BlueTitle } from "./reusables";
 import Image from "next/image";
 import { Message, StatusStep } from "@/types/workspaces";
 import PricingModal from "./PricingModal";
+import { toast } from "sonner";
 
 const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -33,7 +34,7 @@ interface ChatPanelProps {
     credits: number;
     initialPrompt: string | null;
     onGenerate: (prompt: string, imageUrl?: string) => Promise<void>;
-    // onStop: () => void;
+    onStop: () => void;
     userId: string;
     workspaceId: string | null;
     appTitle: string | null;
@@ -47,26 +48,29 @@ export function ChatPanel({
     credits,
     initialPrompt,
     onGenerate,
-    // onStop,
+    onStop,
     userId,
     workspaceId,
     appTitle,
 }: ChatPanelProps) {
+
     const { user } = useUser();
+
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const hasAutoSubmittedRef = useRef<boolean>(false);
 
     const [input, setInput] = useState("");
     const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
 
-    const hasAutoSubmittedRef = useRef(false);
     const noCredits = credits <= 0;
 
     // The last message is the live-streaming assistant placeholder during improve
     const lastMsg = messages[messages.length - 1];
     const isStreamingAssistant = isImproving && lastMsg?.role === "assistant";
+    const canSubmit = input.trim().length > 0 && !isGenerating && !isImproving && !noCredits;
 
     // Auto-resize textarea
     useEffect(() => {
@@ -113,24 +117,19 @@ export function ChatPanel({
         try {
             const ext = file.name.split(".").pop();
             const path = `${userId}/${workspaceId ?? "new"}/${Date.now()}.${ext}`;
-            const { error } = await supabase.storage
-                .from("workspace-images")
-                .upload(path, file, { upsert: true });
+            const { error } = await supabase.storage.from("workspace-images").upload(path, file, { upsert: true });
             if (error) throw error;
-            const { data } = supabase.storage
-                .from("workspace-images")
-                .getPublicUrl(path);
+            const { data } = supabase.storage.from("workspace-images").getPublicUrl(path);
             setPendingImageUrl(data.publicUrl);
-        } catch {
-            // silent
+        } catch (error) {
+            console.error("handle file change:", error);
+            const message = error instanceof Error ? error.message : String(error);
+            toast.error(message);
         } finally {
             setIsUploading(false);
             if (fileRef.current) fileRef.current.value = "";
         }
     };
-
-    const canSubmit =
-        input.trim().length > 0 && !isGenerating && !isImproving && !noCredits;
 
     return (
         <div className="flex w-[320px] shrink-0 flex-col bg-[#0d0d0d]">
@@ -175,7 +174,7 @@ export function ChatPanel({
                         return (
                             <div key={i}>
                                 {msg.role === "user" ? (
-                                    <div className="flex items-start justify-end gap-2">
+                                    <div className="flex flex-row items-start justify-end gap-2">
                                         <div className="max-w-[85%] space-y-1.5">
                                             {msg.imageUrl && (
                                                 // eslint-disable-next-line @next/next/no-img-element
@@ -393,7 +392,7 @@ export function ChatPanel({
                         {isGenerating || isImproving ? (
                             <Button
                                 size="icon"
-                                // onClick={onStop}
+                                onClick={onStop}
                                 className="h-7 w-7 rounded-lg bg-white/10 text-white/60 hover:bg-white/20 hover:text-white active:scale-95 transition-all"
                             >
                                 <Square className="h-3 w-3 fill-current" />

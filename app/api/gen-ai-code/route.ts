@@ -4,6 +4,7 @@ import { FileData, Message } from "@/types/workspaces";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest } from "next/server";
 import { GoogleGenAI } from "@google/genai";
+import { aj } from "@/lib/arcjet";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
@@ -96,6 +97,25 @@ export async function POST(request: NextRequest) {
     }
 
     // --- Arcjet: rate limit, prompt injection, sensitive info ---------
+    const arcjetReq = new Request(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: JSON.stringify(body)
+    })
+
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user')?.content ?? "";
+    const decision = await aj.protect(arcjetReq, {
+        requested: 1,
+        userId: clerkId,
+        detectPromptInjectionMessage: lastUserMessage
+    });
+
+    if (decision.isDenied()) {
+        return Response.json(
+            { message: decision.reason?.type ?? "Request blocked" },
+            { status: 429 }
+        )
+    }
 
     const user = await db.user.findUnique({
         where: { clerkId },
